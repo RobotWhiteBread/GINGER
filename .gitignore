@@ -1,0 +1,13 @@
+# Your own settings and outputs
+config.yaml
+GINGER_pipeline_results/
+synthetic_leaves/
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+
+# R
+.Rhistory
+.RData

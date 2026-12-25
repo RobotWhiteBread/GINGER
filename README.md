@@ -24,6 +24,14 @@ The pipeline is architected as a single script (either `GINGER_pipeline.py` or `
 2.  **Deep Feature Extraction:** Uses the trained model to convert every image into a rich numerical "fingerprint."
 3.  **Visualization & Analysis:** Analyzes the "digital fingerprints" to find patterns, create plots (PCA, UMAP, etc.), and run statistical tests.
 
+**Your images** go in one folder per species (or other group). The folder name is used as the label:
+
+```text
+image_data_folder/
+    species_A/   image1.jpg, image2.jpg, ...
+    species_B/   ...
+```
+
 ---
 
 ## 3. Installation and Setup
@@ -37,35 +45,54 @@ Choose the setup instructions for your preferred language.
 
 **Setup Steps:**
 
-1.  **Navigate to Project Directory:**
-    ```powershell
-    cd C:\path\to\your\GINGER_pipeline
+1.  **Get the code and move into its folder:**
+    ```bash
+    git clone https://github.com/RobotWhiteBread/GINGER.git
+    cd GINGER
     ```
-2.  **Create & Activate Virtual Environment:**
-    ```powershell
-    python -m venv .venv
-    .\.venv\Scripts\Activate.ps1
-    ```
-3.  **Install All Python Packages from `requirements.txt`:**
-    ```powershell
+2.  **Create & Activate a Virtual Environment:**
+    * Windows (PowerShell):
+        ```powershell
+        python -m venv .venv
+        .\.venv\Scripts\Activate.ps1
+        ```
+    * macOS / Linux:
+        ```bash
+        python3 -m venv .venv
+        source .venv/bin/activate
+        ```
+3.  **Install the Python Packages from `requirements.txt`:**
+    ```bash
     pip install -r requirements.txt
+    ```
+    This installs the 16 packages the pipeline imports and their dependencies. To train on an NVIDIA GPU, first install the `torch` and `torchvision` build for your CUDA version with the command from [pytorch.org](https://pytorch.org/get-started/locally/), then run the line above. Without a GPU the pipeline runs on the CPU.
+
+4.  **(Optional) Check the installation.** This draws a small set of synthetic leaf images and runs all three stages on them. It needs no data of your own, no GPU and no internet, and takes about a minute:
+    ```bash
+    pip install pytest
+    python -m pytest tests
     ```
 
 ### Option 2: R Pipeline Setup
 
 **Prerequisites:**
-* **R** and **RStudio Desktop**
+* **R** (4.1 or newer) and, optionally, **RStudio Desktop**
+* **Python 3** on your PATH (the `argparse` R package uses it to read the command-line flags)
 
 **Setup Steps:**
 
-1.  **Install Core R Packages**: Open RStudio and run the following command in the Console.
+1.  **Install Core R Packages**: Open R or RStudio and run the following command in the Console.
     ```R
-    install.packages(c("torch", "torchvision", "magrittr", "yaml", "logging", "argparse", "rsample", "dplyr", "readr", "stringr", "ggplot2", "tidyr", "R.utils", "MASS", "umap", "dbscan", "randomForest", "plotly", "magick"))
+    install.packages(c("torch", "torchvision", "magick", "rsample", "magrittr", "yaml", "logger", "argparse", "dplyr", "readr", "tidyr", "ggplot2", "MASS", "umap", "Rtsne", "dbscan", "mclust", "cluster", "randomForest", "plotly", "htmlwidgets"))
     ```
-2.  **Install Torch Backend**: After the packages are installed, run this second command in the RStudio Console.
+2.  **Install Torch Backend**: After the packages are installed, run this second command in the Console.
     ```R
     torch::install_torch()
     ```
+
+The first four packages and the Torch backend are only needed for training and feature extraction. The analysis stage (`--visualize`) runs without them, so it can also analyse a features file produced by the Python pipeline.
+
+> **Status of the R pipeline.** The analysis stage has been run end to end and gives the same clustering scores as the Python pipeline on the same features. The training and feature-extraction stages were rewritten against the current `torch` and `torchvision` R packages but have not yet been run end to end. If you hit a problem there, please open an issue, or run those two stages with the Python pipeline.
 
 ---
 
@@ -74,16 +101,36 @@ Choose the setup instructions for your preferred language.
 1.  **Create Your Configuration:**
     * Copy `config.example.yaml` and rename it to `config.yaml`.
     * Open and edit your new `config.yaml`. **Crucially, update the `image_data_root` and `output_dir` paths.**
+    * `exclude_dirs` and `exclude_files` are optional. Delete the example entries if you have nothing to exclude.
 
 2.  **Run from the Terminal:**
     * **To run the Python pipeline:**
-        ```powershell
+        ```bash
         python GINGER_pipeline.py --train --extract --visualize
         ```
     * **To run the R pipeline:**
-        ```powershell
+        ```bash
         Rscript GINGER_pipeline.R --train --extract --visualize
         ```
+      The R analysis stage reports Random Forest feature importance and out-of-bag accuracy in place of SHAP, uses the Local Outlier Factor alone for outliers, and saves `_feature_importance.png` instead of `_shap_summary.png`. Its trained model is saved as `_best_model.pt`.
+    Each flag switches on one stage, so a later stage can be re-run without repeating the earlier ones. For example, `--visualize` alone re-analyses the features saved by a previous `--extract`. Use `--config path/to/file.yaml` to point at a configuration file other than `config.yaml`.
+
+3.  **Find Your Results** in `output_dir`. The Python pipeline writes (each file name starts with your `project_name`):
+
+    | File | What it is |
+    | --- | --- |
+    | `_best_model.pth` | Weights of the model with the best validation accuracy |
+    | `processed_deep_features.csv` | One row per image: its deep features, file path and class |
+    | `_PCA_2D.png`, `_LDA_2D.png`, `_UMAP_2D.png` | 2D maps of the images, coloured by class |
+    | `_pca_3D_interactive.html` | Rotatable 3D PCA plot with a convex hull per class |
+    | `_tsne_with_outliers.png` | t-SNE map with flagged outliers marked |
+    | `_manova_results.txt` | MANOVA on the first three principal components |
+    | `_kmeans_confusion_matrix.png` | KMeans clusters against the true labels |
+    | `_shap_summary.png` | The deep features that matter most for telling the classes apart |
+    | `_suspect_samples_for_review.csv` | Per-image cluster, outlier, neighbour-consistency and hybrid-candidate flags for manual review |
+
+    The log also reports the validation accuracy per epoch, clustering scores, and a cross-validated Random Forest accuracy on the features.
+
 ---
 ## 5. Broader Applications in a University Setting
 
