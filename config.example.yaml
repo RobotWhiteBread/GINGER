@@ -8,15 +8,23 @@ project_name: "Hexastylis_Research_Analysis_01"
 image_data_root: "C:/path/to/your/image_data_folder"
 # Main directory to save all outputs (models, features, plots)
 output_dir: "GINGER_pipeline_results"
+# Random seed for the data split, training and analysis, so that runs repeat
+seed: 42
 
 # --------------------------
 # 2. MODEL TRAINING
 # --------------------------
 training:
+  # A torchvision ResNet: resnet18, resnet34, resnet50, ...
   model_architecture: "resnet18"
+  # true starts from ImageNet weights (downloaded once, needs internet);
+  # false trains from scratch
+  pretrained: true
   epochs: 25
   batch_size: 16
   learning_rate: 0.001
+  # Background processes that load images (Python pipeline only); 0 loads in the main process
+  num_workers: 2
 
 # --------------------------
 # 3. FEATURE EXTRACTION
@@ -45,4 +53,4 @@ exclude_dirs:
   - "C:/path/to/your/image_data_folder/folder_to_exclude"
 # List of specific filenames to exclude
 exclude_files:
-  - "example.pdf"
+  - "example.pdf"
